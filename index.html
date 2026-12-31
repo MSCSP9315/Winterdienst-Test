@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Winterdienst Romanshorn">
 <meta name="mobile-web-app-capable" content="yes">
 
-<title>V7.8 · Winterdienst Stadt Romanshorn – Standardroute mit Priorisierung</title>
+<title>V7.9 · Winterdienst Stadt Romanshorn – GPS-Status</title>
 <style>
 *{box-sizing:border-box}
 :root{
@@ -1058,6 +1058,22 @@ button{touch-action:manipulation}
 .priorityApplyBar span{font-size:13px;color:#5d7282;font-weight:700}
 .priorityApplyBar button{border:0;border-radius:10px;padding:10px 14px;background:#173f5b;color:#fff;font-weight:900;cursor:pointer}
 @media(max-width:700px){.priorityApplyBar{position:sticky;bottom:0;flex-direction:column;align-items:stretch}.priorityApplyBar button{width:100%}}
+</style>
+<style id="v79GpsStatusCss">
+#navScreen .navTopRight{display:flex;align-items:center;gap:10px;white-space:nowrap;flex-shrink:0}
+#navScreen .v79GpsStatus{display:inline-flex;align-items:center;gap:5px;background:#183c54;color:#dce7ee;border:1px solid #637d91;border-radius:7px;padding:6px 8px;font-size:14px;min-height:34px;font-weight:800;line-height:1.1}
+#navScreen .v79GpsDot{width:10px;height:10px;border-radius:50%;background:currentColor;flex:none}
+#navScreen .v79GpsStatus[data-gps="active"]{color:#74e6a5}
+#navScreen .v79GpsStatus[data-gps="weak"],#navScreen .v79GpsStatus[data-gps="waiting"]{color:#ffd05e}
+#navScreen .v79GpsStatus[data-gps="lost"],#navScreen .v79GpsStatus[data-gps="blocked"],#navScreen .v79GpsStatus[data-gps="unavailable"]{color:#ff9e98}
+#navScreen #v79Settings{display:none;min-height:34px;min-width:34px;background:#183c54;color:#fff;border:1px solid #637d91;border-radius:7px;font-size:20px;line-height:1;padding:4px}
+#v79GpsDetail{font-size:13px;line-height:1.4;color:#e1edf4;background:#071b2a;border-radius:8px;padding:8px 10px}
+@media(max-width:700px) and (orientation:portrait){
+#navScreen .navTop:before{content:"Süd";font-size:16px;white-space:nowrap}
+#navScreen .navTopRight{gap:6px;font-size:13px}
+#navScreen .v79GpsStatus{font-size:11px;min-height:32px;padding:4px 5px;gap:4px}
+#navScreen #v79Settings{display:inline-block}
+}
 </style>
 </head>
 <body>
@@ -2340,7 +2356,7 @@ button{touch-action:manipulation}
 <section id="navScreen">
   <div class="navTop">
     <div class="navBrand">Winterdienst – Süd</div>
-    <div class="navTopRight"><span id="v52Clock">--:--</span> &nbsp; · &nbsp; GPS</div>
+    <div class="navTopRight"><span id="v52Clock">--:--</span><button type="button" id="v79GpsStatus" class="v79GpsStatus" data-gps="off" aria-label="GPS-Status und Einstellungen" title="GPS-Status und Einstellungen"><span class="v79GpsDot" aria-hidden="true"></span><span id="v79GpsLabel" role="status" aria-live="polite">GPS aus</span><span id="v79GpsAccuracy"></span></button><button type="button" id="v79Settings" aria-label="Navi-Einstellungen">⚙</button></div>
   </div>
 
   <div class="navPanel">
@@ -2417,6 +2433,7 @@ button{touch-action:manipulation}
 
 <div id="v55SettingsPanel" class="v55SettingsPanel" aria-hidden="true">
   <div class="v55SettingsHead"><b>Navi-Einstellungen</b><button type="button" id="v55SettingsClose">✕</button></div>
+  <div id="v79GpsDetail" class="v79GpsDetail" role="status">GPS ausgeschaltet</div>
   <button type="button" id="v55GpsToggle">GPS ein / aus</button>
   <button type="button" id="v55FollowToggle">Fahrzeug folgen</button>
   <button type="button" id="v55FitRoute">Gesamte Route anzeigen</button>
@@ -2491,6 +2508,8 @@ function hasCustomPriorities(){return Object.keys(priorities).length>0}
 let selected=null,plan=[],navSteps=[],navIndex=0,navStarted=false,donePlan=new Set(),completedNavSteps=new Set();
 let gpsWatch=null,gpsActive=false,followVehicle=true,livePos=null,liveAccuracy=null,liveHeading=null,liveSpeed=null;
 let liveTrack=[],lastTrackPos=null,autoAdvanceHits=0,lastGpsTs=0;
+let v79GpsState='off',v79GpsGeneration=0;
+const V79_GPS_STALE_MS=20000;
 let futureStepHits=0,futureStepCandidate=-1,recoveryState=null,lastRecoveryCalc=0;
 const ROUTE_WARN_M=55, ROUTE_OK_M=35, AUTO_END_M=24, GPS_AUTO_MAX_ACCURACY=55, RECOVERY_RECALC_MS=4500;
 
@@ -3318,7 +3337,16 @@ function updateGpsStatus(kind,detail){
   txt.textContent=kind==='on'?'Live-GPS aktiv':kind==='warn'?'GPS Hinweis':'Simulation';
   det.textContent=detail||'GPS noch nicht aktiv';
   $('gpsAccuracy').textContent=liveAccuracy!=null?'±'+Math.round(liveAccuracy)+' m':'–';
-  if($('mGpsText')) $('mGpsText').textContent=kind==='on'?'GPS an':kind==='warn'?'GPS…':'GPS'
+  if($('mGpsText')) $('mGpsText').textContent=kind==='on'?'GPS an':kind==='warn'?'GPS…':'GPS';
+  const status=$('v79GpsStatus'),label=$('v79GpsLabel'),accuracy=$('v79GpsAccuracy'),info=$('v79GpsDetail');
+  const labels={off:'GPS aus',waiting:'GPS sucht',active:'GPS aktiv',weak:'GPS ungenau',lost:'Kein GPS',blocked:'GPS gesperrt',unavailable:'Kein GPS'};
+  const state=v79GpsState;
+  const meters=(state==='active'||state==='weak')&&Number.isFinite(liveAccuracy)?'± '+Math.round(liveAccuracy)+' m':'';
+  if(status){status.dataset.gps=state;status.title=labels[state]+' – '+(detail||'');}
+  if(label&&label.textContent!==labels[state])label.textContent=labels[state];
+  if(accuracy&&accuracy.textContent!==meters)accuracy.textContent=meters;
+  if(info)info.textContent=labels[state]+(meters?' · '+meters:'')+(detail?' · '+detail:'');
+  if($('v55GpsToggle'))v55RefreshSettings();
 }
 function appendTrack(pos){
   if(!lastTrackPos||hav(lastTrackPos,pos)>=2){
@@ -3349,7 +3377,7 @@ function centerOnLive(){
   navVB={x:q[0]-w*.5,y:q[1]-h*.58,w:w,h:h};setNavVB()
 }
 function renderLiveLayer(){
-  let l=$('liveLayer');if(!l)return;l.innerHTML='';
+  let l=$('navLiveLayer');if(!l)return;l.innerHTML='';
   if(liveTrack.length>1)makeLine(l,liveTrack,'actualTrack');
   if(!livePos)return;
   let q=xy(livePos);
@@ -3465,7 +3493,8 @@ function processLivePosition(posObj){
   appendTrack(p);
   let gpsText=liveSpeed!=null&&isFinite(liveSpeed)?Math.round(liveSpeed*3.6)+' km/h':'Position wird verfolgt';
   if(liveAccuracy!=null&&liveAccuracy>GPS_AUTO_MAX_ACCURACY)gpsText+=' · GPS ungenau';
-  updateGpsStatus(liveAccuracy!=null&&liveAccuracy>GPS_AUTO_MAX_ACCURACY?'warn':'on',gpsText);
+  v79GpsState=Number.isFinite(liveAccuracy)&&liveAccuracy<=35?'active':'weak';
+  updateGpsStatus(v79GpsState==='weak'?'warn':'on',gpsText);
 
   if(navStarted&&navIndex<navSteps.length){
     let st=navSteps[navIndex],match=pointToPolyline(p,st.pts||[]);
@@ -3496,30 +3525,53 @@ function processLivePosition(posObj){
   }
   renderLiveLayer();renderAllRoutes();centerOnLive()
 }
+function v79ClearGpsFix(){
+  gpsActive=false;livePos=null;liveAccuracy=null;liveHeading=null;liveSpeed=null;lastGpsTs=0;
+  autoAdvanceHits=0;futureStepHits=0;futureStepCandidate=-1;document.querySelectorAll('#navRouteLayer .navVehicleMarker').forEach(el=>el.remove());renderLiveLayer();
+}
 function startGps(){
-  if(!gpsSupported()){updateGpsStatus('warn','Dieses Gerät/Browser stellt kein GPS bereit');return}
   if(gpsWatch!==null)return;
-  $('gpsToggleText').textContent='Live-GPS stoppen';
+  v79ClearGpsFix();
+  if(!gpsSupported()){v79GpsState='unavailable';updateGpsStatus('warn','Dieses Gerät/Browser stellt kein GPS bereit');return}
+  const generation=++v79GpsGeneration;
+  v79GpsState='waiting';$('gpsToggleText').textContent='Live-GPS stoppen';
   updateGpsStatus('warn','Warte auf GPS-Signal …');
-  gpsWatch=navigator.geolocation.watchPosition(
-    p=>{gpsActive=true;processLivePosition(p)},
-    e=>{
-      gpsActive=false;
-      if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null}
-      updateGpsStatus('warn',e.message||'GPS konnte nicht gestartet werden');
-      $('gpsToggleText').textContent='Live-GPS starten'
-    },
-    {enableHighAccuracy:true,maximumAge:1000,timeout:15000}
-  )
+  try{
+    gpsWatch=navigator.geolocation.watchPosition(
+      p=>{if(generation!==v79GpsGeneration)return;gpsActive=true;processLivePosition(p)},
+      e=>{
+        if(generation!==v79GpsGeneration)return;
+        v79ClearGpsFix();
+        if(e.code===1){
+          if(gpsWatch!==null)navigator.geolocation.clearWatch(gpsWatch);
+          gpsWatch=null;++v79GpsGeneration;v79GpsState='blocked';
+          $('gpsToggleText').textContent='Live-GPS starten';
+          updateGpsStatus('warn','Standortzugriff erlauben und GPS erneut einschalten');
+        }else{
+          v79GpsState='lost';updateGpsStatus('warn','Kein aktuelles Signal – warte auf GPS');
+        }
+      },
+      {enableHighAccuracy:true,maximumAge:1000,timeout:15000}
+    );
+  }catch(e){gpsWatch=null;v79GpsState='unavailable';updateGpsStatus('warn','GPS konnte nicht gestartet werden')}
+  v55RefreshSettings();
 }
 function stopGps(){
+  ++v79GpsGeneration;
   if(gpsWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(gpsWatch);
-  gpsWatch=null;gpsActive=false;liveAccuracy=null;recoveryState=null;futureStepHits=0;futureStepCandidate=-1;
-  $('gpsToggleText').textContent='Live-GPS starten';
+  gpsWatch=null;v79ClearGpsFix();recoveryState=null;
+  v79GpsState='off';$('gpsToggleText').textContent='Live-GPS starten';
   $('deviation').classList.remove('on');
   updateGpsStatus('off','Simulation / manuelle Schritte');
-  renderLiveLayer()
 }
+function v79CheckGpsFreshness(){
+  if(gpsWatch!==null&&lastGpsTs&&Date.now()-lastGpsTs>V79_GPS_STALE_MS){
+    v79ClearGpsFix();v79GpsState='lost';updateGpsStatus('warn','Seit 20 Sekunden kein aktuelles GPS-Signal');
+  }
+}
+setInterval(v79CheckGpsFreshness,1000);
+document.addEventListener('visibilitychange',v79CheckGpsFreshness);
+
 
 
 function routeStreetKey(st){
@@ -3624,7 +3676,7 @@ function renderAllRoutes(){
     v52UpdateUI(st);
     if(st&&st.pts){
       makeLine(a,st.pts,'active');
-      if(!gpsActive)drawSimVehicle(st)
+      if(!gpsActive&&v79GpsState==='off')drawSimVehicle(st)
     }
   }
   renderRecovery();
@@ -3748,7 +3800,7 @@ function startNavigation(){
   if(!navSteps.length)return;
   if(!navStarted){navStarted=true;navIndex=0;donePlan.clear();completedNavSteps.clear()}
   saveOperationState(true);document.body.classList.add('nav-open');
-  $('navScreen').classList.add('on');showNav()
+  $('navScreen').classList.add('on');startGps();showNav()
 }
 
 
@@ -3866,6 +3918,7 @@ function v55Center(){
   renderAllRoutes()
 }
 function v55CloseNav(){
+  if(gpsWatch!==null)stopGps();
   saveOperationState(true);document.body.classList.remove('nav-open');
   $('navScreen').classList.remove('on');
   let sp=$('v55SettingsPanel');if(sp){sp.classList.remove('open');sp.setAttribute('aria-hidden','true')}
@@ -3909,7 +3962,10 @@ function initNavControlsV55(){
   $('v52Center2').onclick=v55Center;
   $('v52Overview').onclick=v55Overview;
   $('closeNav').onclick=v55CloseNav;
-  $('v52Settings').onclick=()=>{v55RefreshSettings();v55ToggleSettings()};
+  const openSettings=()=>{v55RefreshSettings();v55ToggleSettings()};
+  $('v52Settings').onclick=openSettings;
+  $('v79Settings').onclick=openSettings;
+  $('v79GpsStatus').onclick=openSettings;
   $('v55SettingsClose').onclick=()=>v55ToggleSettings(false);
   $('v55FitRoute').onclick=()=>{v55Overview();v55ToggleSettings(false)};
   if($('v62SaveOperation'))$('v62SaveOperation').onclick=()=>{saveOperationState(true);v55ToggleSettings(false)};
