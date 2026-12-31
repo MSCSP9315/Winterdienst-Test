@@ -1,12 +1,24 @@
-# Winterdienst V4.4.2 – breite Straßen / Seitenwechsel korrigiert
+# Winterdienst Stadt Romanshorn – Süd V7.8
 
-Grund für das bisher gleiche Verhalten:
-V4.4 hatte zwar die neue Trennlogik, aber breite Straßen wurden nicht automatisch auf 2× gesetzt. Zusätzlich konnte eine opportunistisch mitgenommene erste Straßenseite unmittelbar vor der zweiten Seite landen.
+Stand: 31.12.2026 – Praxistest
 
-V4.4.2 behebt beides:
-- breite Straßen automatisch 2×, wenn OSM 2+ Fahrspuren oder mindestens 5.0 m Breite enthält
-- Süd: 11, Nord: 17, West: 1 automatisch erkannte breite Abschnitte
-- alte gespeicherte V4.3/V4.4-Modi werden für diesen Teststand nicht übernommen
-- direkte Gegenfahrt auf derselben breiten Teilstrecke wird auch bei produktiver Mitnahme verhindert
-- Ziel: möglichst Räumen statt Leerfahrt, Gegenrichtung erst später
-- manuelle Korrektur bleibt jederzeit möglich
+Die `index.html` entspricht unverändert der Datei `Winterdienst_V7.8_Stadt_Romanshorn_Abzweiger_Pestalozzistrasse.html`.
+
+## Aktueller Stand
+
+- Standardroute Süd mit optionaler Priorisierung
+- Fahrzeugnavigation mit GPS, Fortschrittsanzeige und Pflugstatus
+- Abzweiger Pestalozzistrasse berücksichtigt
+- Einseitige/zweiseitige Räumung gemäss aktuellem Datenstand
+
+## Hinweise zum Praxistest
+
+Die Einstufung der Strassen (1×/2× und Gemeindestrasse ja/nein) ist noch fachlich zu bestätigen. Die App dient bis dahin als unterstützende Navigation; die bewährte Räumroute bleibt massgebend. GPS, Speicherung/Wiederaufnahme und Verhalten bei Internetunterbruch müssen vor dem Einsatz am Fahrzeuggerät geprüft werden. Bedienung nur im Stillstand.
+
+## GitHub Pages
+
+https://mscsp9315.github.io/Winterdienst-Test/
+
+## Sicherung
+
+Der bisherige Stand vor der Aktualisierung ist im Branch `backup-v4.4.2-vor-v7.8` erhalten (Commit `3ca70af14b0a4be032416681a92896c17e804884`).
